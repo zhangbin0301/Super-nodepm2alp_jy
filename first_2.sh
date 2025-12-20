@@ -293,7 +293,18 @@ run_processes() {
 
   sleep 30
 
-  export ISP=$(curl -s https://ipconfig.de5.net)   # 显示ISP及国家简称  export ISP=$(curl -s https://speed.cloudflare.com/meta | awk -F\" '{print $26"-"$18}' | sed -e 's/ /_/g') && sleep 1
+  #!/bin/bash
+
+# 按优先级顺序尝试获取，-sfL 参数确保：
+# -s: 静默模式
+# -f: HTTP 错误（如404）时返回非零状态码，触发 ||
+# -L: 自动跟随重定向
+  export ISP=$(curl -sfL --max-time 5 https://ipconfig.de5.net || \
+               curl -sfL --max-time 5 https://ipconfig.lgbts.hidns.vip || \
+               curl -sfL --max-time 5 https://ipconfig.ggff.net || \
+               echo "🇺🇳 联合国")
+# 如果你想查看结果，可以取消下面这一行的注释
+# echo "当前 ISP: $ISP"
   check_hostname_change && sleep 2
 
   if [ -n "$SURL" ]; then
