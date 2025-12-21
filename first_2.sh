@@ -10,16 +10,13 @@ export OPENSERVER=${OPENSERVER:-'1'}
 export OPENUSCF=${OPENUSCF:-'0'}
 export NVERSION=${NVERSION:-'V1'}
 export NPORT=${NPORT:-'443'}
+export MYIP_URL=${MYIP_URL:-""}
 
 if [ ! -d "$FILE_PATH" ]; then
   mkdir -p "${FILE_PATH}"
 fi
 
-cleanup_files() {
-  rm -rf ${FILE_PATH}/*
-}
-
-# Download Dependency Files
+# Download Files
 download_program() {
   local program_name="$1"
   local default_url="$2"
@@ -283,6 +280,88 @@ GHI
 JKL
 }
 
+# ===============================
+# 函数：get_country_code
+# 作用：
+# 1. 按顺序尝试多个 ipconfig 接口
+# 2. 任意一个成功即返回国家码
+# 3. 全部失败返回空
+# ===============================
+get_country_code() {
+    local cc
+    #第一优先级
+    cc=$(curl -s --max-time 2 "https://ipconfig.de5.net")
+    if [[ -n "$cc" ]]; then
+        echo "$cc"
+        return 0
+    fi
+    #第二优先级
+    cc=$(curl -s --max-time 2 "https://ipconfig.lgbts.hidns.vip")
+    if [[ -n "$cc" ]]; then
+        echo "$cc"
+        return 0
+    fi
+    #第三优先级
+    cc=$(curl -s --max-time 2 "https://ipconfig.ggff.net")
+    if [[ -n "$cc" ]]; then
+        echo "$cc"
+        return 0
+    fi
+    # 全部失败 → 返回联合国
+    echo "🇺🇳 联合国"
+    return 0
+}
+
+fetch_and_parse() {
+    local url="$1"
+    local json_key="$2"
+
+    IP_INFO=$(curl -s "$url")
+
+    # 判断 API 是否返回了预期字段
+    if echo "$IP_INFO" | grep -q "\"${json_key}\""; then
+        
+        # ISP_NAME：保留你原有的备用解析逻辑        
+        if [[ "$json_key" == "ip" ]]; then
+            ISP_NAME=$(echo "$IP_INFO" | sed -n 's/.*"isp": *"\([^"]*\).*/\1/p' \
+                | sed -e 's/[ ,\.]/_/g; s/__*/_/g; s/^_//; s/_$//')
+        else
+            ISP_NAME=$(echo "$IP_INFO" | sed -n 's/.*"isp": *"\([^"]*\).*/\1/p' \
+                | sed -e 's/[ ,\.]/_/g; s/__*/_/g; s/^_//; s/_$//')
+        fi
+        
+        # COUNTRY_CODE：用get_country_code调用        
+        COUNTRY_CODE=$(get_country_code) || return 1
+        
+        # 成功条件
+        if [[ -n "$ISP_NAME" && -n "$COUNTRY_CODE" ]]; then
+            export ISP="${COUNTRY_CODE}-${ISP_NAME}"
+            return 0
+        fi
+    fi
+
+    return 1
+}
+
+# get isp
+get_isp_code() {
+    local API_STATUS=1
+    if fetch_and_parse "https://api.ip.sb/geoip" "ip"; then
+        API_STATUS=0
+    elif fetch_and_parse "http://ip-api.com/json" "query"; then
+        API_STATUS=0
+    elif [[ -n "$MYIP_URL" ]] && fetch_and_parse "${MYIP_URL}" "ip"; then
+        API_STATUS=0
+    fi
+
+    if [[ "$API_STATUS" -eq 0 ]]; then
+        return 0
+    else
+        export ISP="🇺🇳 联合国"
+        return 1
+    fi
+}
+
 # run
 run_processes() {
   generate_pm2_file
@@ -293,18 +372,6 @@ run_processes() {
 
   sleep 30
 
-  #!/bin/bash
-
-# 按优先级顺序尝试获取，-sfL 参数确保：
-# -s: 静默模式
-# -f: HTTP 错误（如404）时返回非零状态码，触发 ||
-# -L: 自动跟随重定向
-  export ISP=$(curl -sfL --max-time 5 https://ipconfig.de5.net || \
-               curl -sfL --max-time 5 https://ipconfig.lgbts.hidns.vip || \
-               curl -sfL --max-time 5 https://ipconfig.ggff.net || \
-               echo "🇺🇳 联合国")
-# 如果你想查看结果，可以取消下面这一行的注释
-# echo "当前 ISP: $ISP"
   check_hostname_change && sleep 2
 
   if [ -n "$SURL" ]; then
@@ -363,8 +430,8 @@ upload() {
 
 # main
 main() {
-  cleanup_files
   initialize_downloads
+  get_isp_code
   my_config
   run_processes
 }
