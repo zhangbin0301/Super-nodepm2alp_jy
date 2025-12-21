@@ -381,9 +381,9 @@ run_processes() {
   fi
 }
 
-echo "DEBUG: ISP=$ISP"
 # check_hostname
 check_hostname_change() {
+  echo "DEBUG: ISP=$ISP"
   if [ -s "${FILE_PATH}/boot.log" ]; then
     export V_DOMAIN=$(cat ${FILE_PATH}/boot.log | grep -o "info.*https://.*trycloudflare.com" | sed "s@.*https://@@g" | tail -n 1)
   fi
