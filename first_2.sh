@@ -290,7 +290,7 @@ JKL
 get_country_code() {
     local cc
     #第一优先级
-    cc=$(curl -s --max-time 2 "https://ipconfig.de5.net")
+    cc=$(curl -s --max-time 2 "https://ipconfig.ggff.net")
     if [[ -n "$cc" ]]; then
         echo "$cc"
         return 0
@@ -302,7 +302,7 @@ get_country_code() {
         return 0
     fi
     #第三优先级
-    cc=$(curl -s --max-time 2 "https://ipconfig.ggff.net")
+    cc=$(curl -s --max-time 2 "https://ipconfig.de5.net")
     if [[ -n "$cc" ]]; then
         echo "$cc"
         return 0
@@ -381,6 +381,7 @@ run_processes() {
   fi
 }
 
+echo "DEBUG: ISP=$ISP"
 # check_hostname
 check_hostname_change() {
   if [ -s "${FILE_PATH}/boot.log" ]; then
