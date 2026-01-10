@@ -280,86 +280,47 @@ GHI
 JKL
 }
 
-# ===============================
-# 函数：get_country_code
-# 作用：
-# 1. 按顺序尝试多个 ipconfig 接口
-# 2. 任意一个成功即返回国家码
-# 3. 全部失败返回空
-# ===============================
-get_country_code() {
-    local cc
-    #第一优先级
-    cc=$(curl -s --max-time 2 "https://ipconfig.ggff.net")
-    if [[ -n "$cc" ]]; then
-        echo "$cc"
-        return 0
-    fi
-    #第二优先级
-    cc=$(curl -s --max-time 2 "https://ipconfig.lgbts.hidns.vip")
-    if [[ -n "$cc" ]]; then
-        echo "$cc"
-        return 0
-    fi
-    #第三优先级
-    cc=$(curl -s --max-time 2 "https://ipconfig.de5.net")
-    if [[ -n "$cc" ]]; then
-        echo "$cc"
-        return 0
-    fi
-    # 全部失败 → 返回联合国
+get_country_code() {    
+    local urls=(
+        "https://ipconfig.ggff.net"
+        "https://ipconfig.lgbts.hidns.vip"
+        "https://ipconfig.de5.net"
+    )
+
+    # 循环遍历每一个地址
+    for url in "${urls[@]}"; do
+        local cc=$(curl -s --max-time 2 "$url")
+        if [[ -n "$cc" ]]; then
+            echo "$cc"
+            return 0
+        fi
+    done
+
+    # 循环走完都没成功，则返回保底值
     echo "🇺🇳 联合国"
     return 0
 }
 
 fetch_and_parse() {
-    local url="$1"
-    local json_key="$2"
+    local info name cc
+    local apis=("https://api.ip.sb/geoip/" "http://ip-api.com/json/")
+    
+    # 赋初始值，这样就不需要在最后写一遍了
+    export ISP="🇺🇳 联合国-Unknown"
 
-    IP_INFO=$(curl -s "$url")
-
-    # 判断 API 是否返回了预期字段
-    if echo "$IP_INFO" | grep -q "\"${json_key}\""; then
-        
-        # ISP_NAME：保留你原有的备用解析逻辑        
-        if [[ "$json_key" == "ip" ]]; then
-            ISP_NAME=$(echo "$IP_INFO" | sed -n 's/.*"isp": *"\([^"]*\).*/\1/p' \
-                | sed -e 's/[ ,\.]/_/g; s/__*/_/g; s/^_//; s/_$//')
-        else
-            ISP_NAME=$(echo "$IP_INFO" | sed -n 's/.*"isp": *"\([^"]*\).*/\1/p' \
-                | sed -e 's/[ ,\.]/_/g; s/__*/_/g; s/^_//; s/_$//')
+    for url in "${apis[@]}"; do
+        info=$(curl -sL --max-time 5 "$url")
+        if [[ -n "$info" ]]; then
+            name=$(echo "$info" | sed -n 's/.*"isp": *"\([^"]*\).*/\1/p' | sed -e 's/[ ,\.]/_/g; s/__*/_/g; s/^_//; s/_$//')
+            [[ -z "$name" ]] && name="UNNAME"
+            
+            cc=$(get_country_code)
+            export ISP="${cc}-${name}"
+            return 0 # 只要有一个 API 成功，就更新 ISP 并退出
         fi
-        
-        # COUNTRY_CODE：用get_country_code调用        
-        COUNTRY_CODE=$(get_country_code) || return 1
-        
-        # 成功条件
-        if [[ -n "$ISP_NAME" && -n "$COUNTRY_CODE" ]]; then
-            export ISP="${COUNTRY_CODE}-${ISP_NAME}"
-            return 0
-        fi
-    fi
+    done
 
     return 1
-}
-
-# get isp
-get_isp_code() {
-    local API_STATUS=1
-    if fetch_and_parse "https://api.ip.sb/geoip" "ip"; then
-        API_STATUS=0
-    elif fetch_and_parse "http://ip-api.com/json" "query"; then
-        API_STATUS=0
-    elif [[ -n "$MYIP_URL" ]] && fetch_and_parse "${MYIP_URL}" "ip"; then
-        API_STATUS=0
-    fi
-
-    if [[ "$API_STATUS" -eq 0 ]]; then
-        return 0
-    else
-        export ISP="🇺🇳 联合国"
-        return 1
-    fi
 }
 
 # run
@@ -390,7 +351,7 @@ check_hostname_change() {
   if [ -n "${MY_DOMAIN}" ] && [ -z "${V_DOMAIN}" ]; then
     export V_DOMAIN="${MY_DOMAIN}"
   fi
-  export UPLOAD_DATA="vless://${UUID}@${CF_IP}:${CFPORT}?host=${V_DOMAIN}&path=%2F${VLPATH}%3Fed%3D2048&type=ws&encryption=none&security=tls&sni=${V_DOMAIN}#${ISP}-${SNAME}"
+  export UPLOAD_DATA="vless://${UUID}@${CF_IP}:${CFPORT}?host=${V_DOMAIN}&path=%2F${VLPATH}%3Fed%3D2048&type=ws&encryption=none&security=tls&sni=${V_DOMAIN}#${ISP} | ${SNAME}"
 }
 
 # build_urls
