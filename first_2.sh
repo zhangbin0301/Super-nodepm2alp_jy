@@ -333,6 +333,8 @@ run_processes() {
 
   sleep 30
 
+  fetch_and_parse && sleep 1
+
   check_hostname_change && sleep 2
 
   if [ -n "$SURL" ]; then
@@ -392,8 +394,7 @@ upload() {
 
 # main
 main() {
-  initialize_downloads
-  get_isp_code
+  initialize_downloads  
   my_config
   run_processes
 }
