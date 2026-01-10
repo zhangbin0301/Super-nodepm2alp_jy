@@ -150,7 +150,7 @@ protocol: http2
 
 ingress:
   - hostname: ${V_DOMAIN}
-    service: http://localhost: ${V_PORT}
+    service: http://localhost:${V_PORT}
     originRequest:
       noTLSVerify: true
   - service: http_status:404
@@ -303,16 +303,15 @@ get_country_code() {
 
 fetch_and_parse() {
     local info name cc
-    local apis=("https://api.ip.sb/geoip/" "http://ip-api.com/json/")
+    local apis=("https://api.ip.sb/geoip/" "http://ip-api.com/json/")    
     
-    # 赋初始值，这样就不需要在最后写一遍了
     export ISP="🇺🇳 联合国-Unknown"
 
     for url in "${apis[@]}"; do
         info=$(curl -sL --max-time 5 "$url")
         if [[ -n "$info" ]]; then
             name=$(echo "$info" | sed -n 's/.*"isp": *"\([^"]*\).*/\1/p' | sed -e 's/[ ,\.]/_/g; s/__*/_/g; s/^_//; s/_$//')
-            [[ -z "$name" ]] && name="UNNAME"
+            [[ -z "$name" ]] && name="Unknown"
             
             cc=$(get_country_code)
             export ISP="${cc}-${name}"
